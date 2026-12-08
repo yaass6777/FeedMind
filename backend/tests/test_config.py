@@ -17,6 +17,9 @@ CONFIG_ENV_VARS = (
     "SECRET_KEY",
     "DATABASE_URL",
     "CORS_ORIGINS",
+    "JWT_ALGORITHM",
+    "ACCESS_TOKEN_EXPIRE_MINUTES",
+    "INGESTION_INTERVAL_MINUTES",
 )
 
 
@@ -169,6 +172,67 @@ def test_debug_boolean_parsing(
 def test_invalid_debug_value_is_rejected(isolated_env: pytest.MonkeyPatch) -> None:
     with pytest.raises(ValidationError):
         load_from_env(isolated_env, DEBUG="maybe")
+
+
+# --- JWT settings ----------------------------------------------------------
+
+
+def test_jwt_defaults(isolated_env: pytest.MonkeyPatch) -> None:
+    settings = load_from_env(isolated_env)
+
+    assert settings.jwt_algorithm == "HS256"
+    assert settings.access_token_expire_minutes == 30
+
+
+def test_jwt_settings_can_be_overridden(isolated_env: pytest.MonkeyPatch) -> None:
+    settings = load_from_env(
+        isolated_env, JWT_ALGORITHM="HS512", ACCESS_TOKEN_EXPIRE_MINUTES="15"
+    )
+
+    assert settings.jwt_algorithm == "HS512"
+    assert settings.access_token_expire_minutes == 15
+
+
+@pytest.mark.parametrize("algorithm", ["none", "RS256", "hs256", ""])
+def test_unsupported_jwt_algorithm_is_rejected(
+    isolated_env: pytest.MonkeyPatch, algorithm: str
+) -> None:
+    with pytest.raises(ValidationError):
+        load_from_env(isolated_env, JWT_ALGORITHM=algorithm)
+
+
+@pytest.mark.parametrize("minutes", ["0", "-5", "10081", "soon"])
+def test_invalid_access_token_expiry_is_rejected(
+    isolated_env: pytest.MonkeyPatch, minutes: str
+) -> None:
+    with pytest.raises(ValidationError):
+        load_from_env(isolated_env, ACCESS_TOKEN_EXPIRE_MINUTES=minutes)
+
+
+# --- Ingestion worker --------------------------------------------------------
+
+
+def test_ingestion_interval_defaults_to_sixty_minutes(
+    isolated_env: pytest.MonkeyPatch,
+) -> None:
+    assert load_from_env(isolated_env).ingestion_interval_minutes == 60
+
+
+@pytest.mark.parametrize("minutes", ["5", "15", "1440"])
+def test_ingestion_interval_can_be_configured(
+    isolated_env: pytest.MonkeyPatch, minutes: str
+) -> None:
+    settings = load_from_env(isolated_env, INGESTION_INTERVAL_MINUTES=minutes)
+
+    assert settings.ingestion_interval_minutes == int(minutes)
+
+
+@pytest.mark.parametrize("minutes", ["0", "4", "-60", "1441", "hourly", ""])
+def test_invalid_ingestion_interval_is_rejected(
+    isolated_env: pytest.MonkeyPatch, minutes: str
+) -> None:
+    with pytest.raises(ValidationError):
+        load_from_env(isolated_env, INGESTION_INTERVAL_MINUTES=minutes)
 
 
 # --- CORS_ORIGINS ----------------------------------------------------------

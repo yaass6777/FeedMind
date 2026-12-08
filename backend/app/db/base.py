@@ -4,8 +4,14 @@ ORM models subclass ``Base`` and are imported in ``app.models`` so that their
 tables register on ``Base.metadata`` before Alembic autogenerate runs.
 """
 
+from typing import Final
+
 from sqlalchemy import MetaData
 from sqlalchemy.orm import DeclarativeBase
+
+# Every id is a PostgreSQL BIGINT; a larger value can only be invalid input, so
+# request validation rejects it before it can cause a database error.
+BIGINT_MAX: Final = 2**63 - 1
 
 # Deterministic constraint/index names, so migrations can reliably reference
 # (and later drop or alter) them instead of relying on database-generated names.

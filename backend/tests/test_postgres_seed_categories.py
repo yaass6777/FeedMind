@@ -5,12 +5,19 @@ test's own connection inside a transaction that is always rolled back: Alembic
 treats it as an external transaction and never commits. Sequence positions are
 not transactional, so the round-trip test restores the categories sequence to
 MAX(id) itself (exactly what the migration does) before finishing.
+
+The curated source seed (the current head) sits on top of the category seed:
+downgrading to the initial schema runs its downgrade first, and upgrading to
+head re-applies both.
 """
+
+import importlib.util
 
 import pytest
 from alembic import command
 from alembic.config import Config
 from alembic.migration import MigrationContext
+from alembic.script import ScriptDirectory
 from conftest import BACKEND_DIR
 from sqlalchemy import Connection, text
 
@@ -28,9 +35,12 @@ SPEC_CATEGORIES = [
     (7, "General News", "general-news"),
     (8, "Sports", "sports"),
 ]
+# The source seed (the revision after the category seed) is the current head.
+HEAD_REVISION = "293e82362418"
+# Tables no migration seeds. ``sources`` is checked separately: it holds exactly
+# the curated catalog from the source seed migration.
 OTHER_APPLICATION_TABLES = (
     "users",
-    "sources",
     "articles",
     "user_sources",
     "article_sources",
@@ -61,6 +71,17 @@ def categories(connection: Connection) -> list[tuple]:
     ]
 
 
+def seeded_feed_urls() -> list[str]:
+    """The feed URLs frozen in the source seed migration."""
+    (path,) = (BACKEND_DIR / "migrations" / "versions").glob(
+        f"*{HEAD_REVISION}_seed_initial_sources.py"
+    )
+    spec = importlib.util.spec_from_file_location("seed_sources", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return list(module.SEED_FEED_URLS)
+
+
 def current_revision(connection: Connection) -> str | None:
     return MigrationContext.configure(connection).get_current_revision()
 
@@ -88,11 +109,14 @@ def realign_category_sequence(connection: Connection) -> None:
 # --- Seeded state ---------------------------------------------------------------
 
 
-def test_database_is_at_seed_revision(test_db: Connection) -> None:
+def test_database_includes_the_category_seed_revision(test_db: Connection) -> None:
+    """The category seed is applied; the source seed is the only revision after it."""
     assert test_db.execute(text("SELECT current_database()")).scalar() == (
         "feedmind_test"
     )
-    assert current_revision(test_db) == SEED_REVISION
+    assert current_revision(test_db) == HEAD_REVISION
+    script = ScriptDirectory.from_config(Config(str(BACKEND_DIR / "alembic.ini")))
+    assert script.get_revision(HEAD_REVISION).down_revision == SEED_REVISION
 
 
 def test_exactly_the_eight_specified_categories(test_db: Connection) -> None:
@@ -131,9 +155,12 @@ def test_identity_sequence_is_never_behind_existing_ids(test_db: Connection) -> 
 
 
 def test_no_other_application_data_exists(test_db: Connection) -> None:
+    """Migrations seed categories and the curated sources, and nothing else."""
     for table_name in OTHER_APPLICATION_TABLES:
         count = test_db.execute(text(f"SELECT count(*) FROM {table_name}")).scalar()
         assert count == 0, table_name
+    stored = {row[0] for row in test_db.execute(text("SELECT feed_url FROM sources"))}
+    assert stored == set(seeded_feed_urls())
 
 
 # --- Migration behaviour (rolled back) ---------------------------------------
@@ -219,8 +246,12 @@ def test_downgrade_refuses_while_seed_category_is_referenced(
     ):
         command.downgrade(alembic_on, INITIAL_REVISION)
 
+    # The whole downgrade (including the source seed step before it) was undone.
     assert categories(test_db) == SPEC_CATEGORIES
-    assert current_revision(test_db) == SEED_REVISION
+    assert current_revision(test_db) == HEAD_REVISION
+    assert test_db.execute(text("SELECT count(*) FROM sources")).scalar() == (
+        len(seeded_feed_urls()) + (1 if reference == "source" else 0)
+    )
 
 
 def test_downgrade_deletes_only_exact_seed_rows(
@@ -247,12 +278,17 @@ def test_downgrade_and_reupgrade_round_trip(
     command.downgrade(alembic_on, INITIAL_REVISION)
 
     assert categories(test_db) == []
+    assert test_db.execute(text("SELECT count(*) FROM sources")).scalar() == 0
     assert current_revision(test_db) == INITIAL_REVISION
 
     command.upgrade(alembic_on, "head")
 
+    # Head re-applies the category seed and then the source seed on top of it.
     assert categories(test_db) == SPEC_CATEGORIES
-    assert current_revision(test_db) == SEED_REVISION
+    assert current_revision(test_db) == HEAD_REVISION
+    assert {
+        row[0] for row in test_db.execute(text("SELECT feed_url FROM sources"))
+    } == set(seeded_feed_urls())
     assert next_category_id(test_db) == 9
 
     # A real generated ID is 9 (inserted in a savepoint and rolled back).

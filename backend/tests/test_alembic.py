@@ -105,10 +105,11 @@ def test_paths_do_not_depend_on_working_directory(
 
 INITIAL_REVISION = "1c74d9d04571"
 SEED_CATEGORIES_REVISION = "61c116438233"
+SEED_SOURCES_REVISION = "293e82362418"
 
 
 def test_migration_history_is_a_single_linear_chain() -> None:
-    """Base: initial schema. Head: category seed data, directly on top of it."""
+    """Base: initial schema, then category seed data, then source seed data (head)."""
     script = ScriptDirectory.from_config(make_config())
     chain = [
         (revision.revision, revision.down_revision, revision.doc)
@@ -116,8 +117,9 @@ def test_migration_history_is_a_single_linear_chain() -> None:
     ]
 
     assert script.get_bases() == [INITIAL_REVISION]
-    assert script.get_heads() == [SEED_CATEGORIES_REVISION]
+    assert script.get_heads() == [SEED_SOURCES_REVISION]
     assert chain == [
+        (SEED_SOURCES_REVISION, SEED_CATEGORIES_REVISION, "seed_initial_sources"),
         (SEED_CATEGORIES_REVISION, INITIAL_REVISION, "seed_initial_categories"),
         (INITIAL_REVISION, None, "create_initial_database_schema"),
     ]

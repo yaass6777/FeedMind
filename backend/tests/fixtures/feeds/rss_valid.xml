@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Representative RSS 2.0 feed (synthetic content; no real articles). -->
+<rss version="2.0"
+     xmlns:dc="http://purl.org/dc/elements/1.1/"
+     xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <title>Example Tech News</title>
+    <link>https://news.example.com/</link>
+    <description>Synthetic test feed</description>
+    <item>
+      <title>First story: chips &amp; batteries</title>
+      <link>https://news.example.com/2026/11/first-story?utm_source=rss&amp;id=101</link>
+      <guid isPermaLink="false">example-guid-101</guid>
+      <description>&lt;p&gt;A &lt;b&gt;short&lt;/b&gt; summary&amp;nbsp;of the &lt;a href="https://news.example.com/x"&gt;first&lt;/a&gt; story.&lt;/p&gt;</description>
+      <dc:creator>Asha Rao</dc:creator>
+      <pubDate>Tue, 10 Nov 2026 10:00:00 +0530</pubDate>
+    </item>
+    <item>
+      <title>Second story</title>
+      <link>https://news.example.com/2026/11/second-story</link>
+      <guid>https://news.example.com/?p=102</guid>
+      <description>Plain text summary of the second story.</description>
+      <author>desk@news.example.com (News Desk)</author>
+      <pubDate>Mon, 09 Nov 2026 23:15:30 GMT</pubDate>
+    </item>
+    <item>
+      <title>Third story</title>
+      <link>https://news.example.com/2026/11/third-story#comments</link>
+      <guid isPermaLink="false">example-guid-103</guid>
+      <pubDate>Sun, 08 Nov 2026 08:00:00 -0500</pubDate>
+    </item>
+  </channel>
+</rss>

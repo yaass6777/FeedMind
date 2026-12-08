@@ -115,6 +115,17 @@ class Settings(BaseSettings):
     secret_key: SecretStr = Field(min_length=32)
     database_url: SecretStr
 
+    # JWT access tokens are signed with ``secret_key``, so only the symmetric
+    # HMAC algorithms are accepted (this also rules out "none").
+    jwt_algorithm: Literal["HS256", "HS384", "HS512"] = "HS256"
+    # Short-lived by design: there are no refresh tokens. Capped at one week.
+    access_token_expire_minutes: int = Field(default=30, gt=0, le=10_080)
+
+    # Ingestion worker: minutes between scheduled runs. The master specification
+    # names no interval; 60 is a provisional default pending review. Bounded to
+    # between 5 minutes (be polite to feed publishers) and one day.
+    ingestion_interval_minutes: int = Field(default=60, ge=5, le=1_440)
+
     # NoDecode: read the raw string so we can accept a comma-separated list
     # instead of requiring JSON.
     cors_origins: Annotated[list[str], NoDecode]

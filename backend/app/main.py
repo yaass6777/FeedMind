@@ -7,12 +7,15 @@ variables.
 """
 
 from functools import cache
+from typing import Any
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.types import ASGIApp
 
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
+from app.core.errors import register_exception_handlers
 
 API_V1_PREFIX = "/api/v1"
 API_VERSION = "0.1.0"
@@ -22,26 +25,47 @@ CORS_ALLOWED_METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"]
 CORS_ALLOWED_HEADERS = ["Authorization", "Content-Type"]
 
 
+class FeedMindApp(FastAPI):
+    """FastAPI application with CORS wrapped around the *entire* middleware stack.
+
+    ``add_middleware(CORSMiddleware)`` would place CORS inside Starlette's
+    ``ServerErrorMiddleware``, which builds the response for unexpected
+    exceptions, so those 500s would reach browsers without CORS headers. Starlette
+    recommends CORS be outermost; this wraps the finished stack instead. The
+    object is still a normal ``FastAPI`` instance (``state``, ``openapi()``,
+    ``dependency_overrides`` and ``include_router`` are unchanged).
+    """
+
+    def __init__(self, *, cors_origins: list[str], **kwargs: Any) -> None:
+        super().__init__(**kwargs)
+        self._cors_origins = cors_origins
+
+    def build_middleware_stack(self) -> ASGIApp:
+        return CORSMiddleware(
+            super().build_middleware_stack(),
+            allow_origins=self._cors_origins,
+            allow_methods=CORS_ALLOWED_METHODS,
+            allow_headers=CORS_ALLOWED_HEADERS,
+            # Bearer tokens are sent in the Authorization header, not cookies.
+            allow_credentials=False,
+        )
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     """Build a FeedMind FastAPI application from the given (or global) settings."""
     settings = settings or get_settings()
 
-    app = FastAPI(
+    app = FeedMindApp(
+        cors_origins=settings.cors_origins,
         title=settings.app_name,
         version=API_VERSION,
         description="Personalized RSS content aggregation and recommendation API.",
-        debug=settings.debug,
+        # ``debug`` is deliberately not forwarded to FastAPI: in debug mode
+        # Starlette answers unhandled exceptions with an HTML stack-trace page
+        # instead of using the 500 handler, which would leak internals.
     )
     app.state.settings = settings
-
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.cors_origins,
-        allow_methods=CORS_ALLOWED_METHODS,
-        allow_headers=CORS_ALLOWED_HEADERS,
-        # Bearer tokens are sent in the Authorization header, not cookies.
-        allow_credentials=False,
-    )
+    register_exception_handlers(app)
 
     app.include_router(api_router, prefix=API_V1_PREFIX)
     return app

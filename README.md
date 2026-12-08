@@ -1,4 +1,4 @@
-@'
+
 # FeedMind
 
 Intelligent Personalized Content Aggregation and Recommendation Platform.

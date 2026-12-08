@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Representative Atom 1.0 feed (synthetic content; no real articles). -->
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example Science Blog</title>
+  <id>urn:uuid:60a76c80-d399-11d9-b93C-0003939e0af6</id>
+  <updated>2026-11-10T12:00:00Z</updated>
+  <link rel="self" href="https://blog.example.org/feed.atom"/>
+  <entry>
+    <title type="html">&lt;em&gt;Telescope&lt;/em&gt; spots a distant galaxy</title>
+    <link rel="alternate" type="text/html" href="https://blog.example.org/posts/telescope"/>
+    <link rel="enclosure" href="https://blog.example.org/media/telescope.jpg"/>
+    <id>tag:blog.example.org,2026:post-1</id>
+    <published>2026-11-10T09:30:00+02:00</published>
+    <updated>2026-11-10T11:00:00+02:00</updated>
+    <summary type="html">&lt;p&gt;Astronomers report a &lt;strong&gt;new&lt;/strong&gt; finding.&lt;/p&gt;</summary>
+    <author><name>Dr. Mei Lin</name><email>mei@blog.example.org</email></author>
+    <author><name>Omar Haddad</name></author>
+  </entry>
+  <entry>
+    <title>Only an updated date</title>
+    <link href="https://blog.example.org/posts/updated-only"/>
+    <id>tag:blog.example.org,2026:post-2</id>
+    <updated>2026-11-09T18:45:00-05:00</updated>
+    <summary>Plain summary text.</summary>
+  </entry>
+</feed>
