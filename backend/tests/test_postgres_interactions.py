@@ -830,7 +830,8 @@ def test_dismissing_hides_from_the_feed_only_and_is_undone_by_removal(
     feedback("liked", "LIKE")
     feedback("disliked", "DISLIKE")
 
-    feed = data(call(client, "GET", "/feed", reader))
+    latest = {"sort": "latest"}  # the recommended feed also leaves dislikes out
+    feed = data(call(client, "GET", "/feed", reader, params=latest))
     assert [(i["title"], i["feedback"]) for i in feed["items"]] == [
         ("liked", "LIKE"),
         ("disliked", "DISLIKE"),
@@ -839,7 +840,7 @@ def test_dismissing_hides_from_the_feed_only_and_is_undone_by_removal(
     assert [i["title"] for i in browse["items"]] == ["dismissed", "liked", "disliked"]
 
     call(client, "DELETE", f"/articles/{ids['dismissed']}/feedback", reader)
-    assert data(call(client, "GET", "/feed", reader))["total"] == 3
+    assert data(call(client, "GET", "/feed", reader, params=latest))["total"] == 3
 
 
 @pytest.mark.parametrize(

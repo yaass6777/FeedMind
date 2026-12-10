@@ -1,7 +1,7 @@
 """Per-user open and read state (``reading_history``).
 
-Database operations only: atomic upserts, an update and a count. Never commits
-or rolls back. Every statement is scoped to one user id, which callers take from
+Database operations only: atomic upserts, an update, a count and a listing of
+opens. Never commits or rolls back. Every statement is scoped to one user id, which callers take from
 the authenticated user. Listing opened articles lives in
 :func:`app.repositories.article_read.list_opened`.
 
@@ -110,3 +110,22 @@ def count_opened_for_user(db: Session, *, user_id: int) -> int:
             ReadingHistory.first_opened_at.is_not(None),
         )
     )
+
+
+def list_opens_for_user(db: Session, *, user_id: int) -> list[tuple[int, datetime]]:
+    """``(article_id, last_opened_at)`` for every article the user has opened.
+
+    One row per article (the table holds one per user and article), ordered by
+    article id. Rows created only by marking an article read are left out.
+    """
+    return [
+        (article_id, last_opened_at)
+        for article_id, last_opened_at in db.execute(
+            select(ReadingHistory.article_id, ReadingHistory.last_opened_at)
+            .where(
+                ReadingHistory.user_id == user_id,
+                ReadingHistory.first_opened_at.is_not(None),
+            )
+            .order_by(ReadingHistory.article_id)
+        )
+    ]

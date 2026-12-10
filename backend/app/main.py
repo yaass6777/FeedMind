@@ -16,6 +16,7 @@ from starlette.types import ASGIApp
 from app.api.v1.router import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
+from app.recommendation.index_cache import TfidfIndexCache
 
 API_V1_PREFIX = "/api/v1"
 API_VERSION = "0.1.0"
@@ -65,6 +66,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # instead of using the 500 handler, which would leak internals.
     )
     app.state.settings = settings
+    # The recommended feed's TF-IDF index: one per application (so per API
+    # process), built on first use and rebuilt after the TTL.
+    app.state.tfidf_index_cache = TfidfIndexCache(
+        ttl_seconds=settings.recommendation_index_ttl_seconds
+    )
     register_exception_handlers(app)
 
     app.include_router(api_router, prefix=API_V1_PREFIX)

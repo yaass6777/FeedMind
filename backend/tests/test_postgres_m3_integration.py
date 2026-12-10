@@ -239,7 +239,8 @@ def test_likes_and_dislikes_never_hide_feed_articles(
         "PUT", f"/articles/{world['ai']}/feedback", json={"feedback_type": "DISLIKE"}
     )
 
-    feed = ada.page("/feed")["items"]
+    # The chronological feed; the recommended one leaves disliked articles out.
+    feed = ada.page("/feed", sort="latest")["items"]
 
     assert [(i["title"], i["feedback"]) for i in feed] == [
         ("both", None),
@@ -272,7 +273,11 @@ def test_workflow_opening_and_reading(
         opened["first_opened_at"],
         opened["last_opened_at"],
     )
-    assert ada.titles("/feed", is_read="false") == ["both", "tech", "ai"]
+    assert ada.titles("/feed", is_read="false", sort="latest") == [
+        "both",
+        "tech",
+        "ai",
+    ]
 
 
 def test_marking_read_alone_never_reaches_history(
@@ -537,9 +542,9 @@ def test_feed_filters_combine(ada: Reader, world: dict[str, int]) -> None:
     assert ada.titles("/feed", source_id=world["other"]) == []  # not followed
     assert ada.page("/feed", category_id=AI, is_read="false")["total"] == 1
 
-    recommended = ada.request("GET", "/feed", params={"sort": "recommended"})
-    assert recommended.status_code == 422
-    assert recommended.json()["error"]["code"] == "SORT_NOT_AVAILABLE"
+    # Ada has no preferences, feedback or opens, so the recommended default
+    # falls back to newest first, filters included.
+    assert ada.titles("/feed", category_id=AI, sort="latest") == ["both", "ai"]
     assert ada.titles("/feed", sort="latest") == ada.titles("/feed")
 
 
@@ -561,10 +566,16 @@ def test_every_article_endpoint_has_a_fixed_query_cost(
             "detail": f"/articles/{world['both']}",
             **{listing: f"/users/me/{listing}" for listing in LISTINGS},
         }
+        # The chronological feed; the recommended feed's queries are counted in
+        # test_postgres_feed_recommended.py.
+        params = {"feed": {"sort": "latest"}}
         return {
             name: len(
                 statements_during(
-                    test_db, lambda url=url: ada.ok("GET", url, params={"limit": 100})
+                    test_db,
+                    lambda url=url, name=name: ada.ok(
+                        "GET", url, params={"limit": 100, **params.get(name, {})}
+                    ),
                 )
             )
             for name, url in urls.items()

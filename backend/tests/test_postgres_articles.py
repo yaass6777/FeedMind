@@ -449,7 +449,7 @@ def test_dismissed_articles_are_left_out_but_likes_and_dislikes_stay(
     give_feedback(session, reader, liked, FeedbackType.LIKE)
     give_feedback(session, reader, disliked, FeedbackType.DISLIKE)
 
-    page = get(client, FEED, reader)
+    page = get(client, FEED, reader, sort="latest")
 
     assert [(i["title"], i["feedback"]) for i in page["items"]] == [
         ("liked", "LIKE"),
@@ -457,7 +457,11 @@ def test_dismissed_articles_are_left_out_but_likes_and_dislikes_stay(
     ]
     assert page["total"] == 2
     # Dismissing is personal: the other follower still sees the article.
-    assert titles(get(client, FEED, other)) == ["dismissed", "liked", "disliked"]
+    assert titles(get(client, FEED, other, sort="latest")) == [
+        "dismissed",
+        "liked",
+        "disliked",
+    ]
     # Browsing is not filtered by dismissals.
     assert "dismissed" in titles(get(client, ARTICLES, reader))
 
@@ -474,11 +478,14 @@ def test_the_feed_can_be_filtered_by_read_state(
     mark_read(session, reader, read)
     mark_read(session, reader, opened, read=False)
 
-    assert titles(get(client, FEED, reader, is_read="true")) == ["read"]
-    assert titles(get(client, FEED, reader, is_read="false")) == ["opened", "new"]
-    assert titles(get(client, FEED, reader)) == ["read", "opened", "new"]
+    def feed(user: User, **params: Any) -> dict[str, Any]:
+        return get(client, FEED, user, sort="latest", **params)
+
+    assert titles(feed(reader, is_read="true")) == ["read"]
+    assert titles(feed(reader, is_read="false")) == ["opened", "new"]
+    assert titles(feed(reader)) == ["read", "opened", "new"]
     # Another user's reading does not count as read for this user.
-    assert get(client, FEED, other, is_read="true")["total"] == 0
+    assert feed(other, is_read="true")["total"] == 0
 
 
 def test_feed_category_and_source_filters(
@@ -496,14 +503,19 @@ def test_feed_category_and_source_filters(
     assert get(client, FEED, reader, source_id=unfollowed.id)["total"] == 0
 
 
-def test_recommended_sorting_is_not_available_yet(
-    client: TestClient, reader: User
+def test_recommended_is_the_default_sort(
+    client: TestClient, session: Session, reader: User
 ) -> None:
-    response = client.get(FEED, params={"sort": "recommended"}, headers=auth(reader))
+    source = make_source(session)
+    follow(session, reader, source)
+    make_article(session, "kept", hours=1, sources=(source,))
+    disliked = make_article(session, "disliked", hours=2, sources=(source,))
+    give_feedback(session, reader, disliked, FeedbackType.DISLIKE)
 
-    assert response.status_code == 422
-    assert response.json()["error"]["code"] == "SORT_NOT_AVAILABLE"
-    assert client.get(FEED, params={"sort": "latest"}, headers=auth(reader)).is_success
+    # Only the recommended feed leaves disliked articles out.
+    assert titles(get(client, FEED, reader)) == ["kept"]
+    assert titles(get(client, FEED, reader, sort="recommended")) == ["kept"]
+    assert titles(get(client, FEED, reader, sort="latest")) == ["disliked", "kept"]
 
 
 # --- Query counts and read-only behaviour ----------------------------------------------
@@ -520,10 +532,13 @@ def test_a_page_costs_the_same_number_of_queries_whatever_its_size(
     # Headers are built before counting: reading attributes of objects the
     # setup commits expired would add reload queries that are not the API's.
     headers = auth(reader)
+    # The chronological feed; the recommended feed's queries are counted in
+    # test_postgres_feed_recommended.py.
+    sort = {"sort": "latest"} if url == FEED else {}
     sources = [make_source(session) for _ in range(3)]
     follow(session, reader, *sources)
     make_article(session, "only", sources=tuple(sources), categories=(TECH, AI))
-    small = len(statements_during(test_db, lambda: fetch(client, url, headers)))
+    small = len(statements_during(test_db, lambda: fetch(client, url, headers, **sort)))
 
     for number in range(40):
         make_article(
@@ -537,7 +552,8 @@ def test_a_page_costs_the_same_number_of_queries_whatever_its_size(
     large_page: list[dict[str, Any]] = []
     large = len(
         statements_during(
-            test_db, lambda: large_page.append(fetch(client, url, headers, limit=100))
+            test_db,
+            lambda: large_page.append(fetch(client, url, headers, limit=100, **sort)),
         )
     )
 
@@ -551,7 +567,9 @@ def test_an_empty_page_skips_the_relation_queries(
 ) -> None:
     headers = auth(reader)
 
-    calls = len(statements_during(test_db, lambda: fetch(client, FEED, headers)))
+    calls = len(
+        statements_during(test_db, lambda: fetch(client, FEED, headers, sort="latest"))
+    )
 
     assert calls == 3  # authentication, count, page
 

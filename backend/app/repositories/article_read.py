@@ -1,5 +1,6 @@
-"""User-facing article reads: browsing, details, the chronological feed and the
-user's bookmark, history and feedback listings.
+"""User-facing article reads: browsing, details, the chronological feed, the
+pages of the recommended feed, the user's bookmark, history and feedback
+listings, and recommendation inputs.
 
 Read-only queries (plus a key-share lock, :func:`lock_article`); never writes,
 commits or rolls back. Kept apart from the ingestion repository
@@ -16,7 +17,7 @@ reachable through several sources still appears once.
 """
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Final
@@ -34,6 +35,9 @@ from app.models.feedback import Feedback
 from app.models.reading_history import ReadingHistory
 from app.models.source import Source
 from app.models.user_source import UserSource
+
+# Values per ``IN (...)`` lookup, well below PostgreSQL's bound-parameter limit.
+LOOKUP_CHUNK_SIZE: Final = 1000
 
 # Newest first; undated articles last; id breaks ties so pages are stable.
 CHRONOLOGICAL_ORDER: Final = (
@@ -359,3 +363,89 @@ def _with_relations(db: Session, rows: Sequence) -> list[ArticleRecord]:
         )
         for article, is_bookmarked, is_read, feedback, *_ in rows
     ]
+
+
+# --- Recommendation inputs --------------------------------------------------------------
+
+
+def list_candidates(
+    db: Session,
+    *,
+    user_id: int,
+    category_id: int | None = None,
+    source_id: int | None = None,
+    is_read: bool | None = None,
+) -> list[tuple[int, datetime | None]]:
+    """``(article_id, published_at)`` of every article in the user's feed.
+
+    The same eligibility and filters as the chronological feed
+    (:func:`feed_conditions`): articles listed by a source the user follows,
+    each once, minus the ones the user dismissed, optionally narrowed by
+    category, source and read state. Chronological order.
+    """
+    conditions = feed_conditions(
+        user_id=user_id, category_id=category_id, source_id=source_id, is_read=is_read
+    )
+    return [
+        (article_id, published_at)
+        for article_id, published_at in db.execute(
+            select(Article.id, Article.published_at)
+            .where(*conditions)
+            .order_by(*CHRONOLOGICAL_ORDER)
+        )
+    ]
+
+
+def list_article_texts(db: Session) -> list[tuple[int, str, str | None]]:
+    """``(article_id, title, description)`` of every stored article, by id.
+
+    The corpus of the TF-IDF index: every article, whatever its sources, so the
+    articles a user liked or opened are in it even after an unfollow.
+    """
+    return [
+        (article_id, title, description)
+        for article_id, title, description in db.execute(
+            select(Article.id, Article.title, Article.description).order_by(Article.id)
+        )
+    ]
+
+
+def list_articles_by_ids(
+    db: Session, *, user_id: int, article_ids: Sequence[int]
+) -> list[ArticleRecord]:
+    """The given articles with the user's state, in the order of ``article_ids``.
+
+    For one page of a ranked feed. Ids that no longer exist are skipped. Costs
+    the same as a chronological page: one query plus the two relation batches
+    (no query at all for an empty input).
+    """
+    if not article_ids:
+        return []
+    position = {article_id: number for number, article_id in enumerate(article_ids)}
+    rows = sorted(
+        db.execute(
+            select(Article, *_state_columns(user_id)).where(Article.id.in_(article_ids))
+        ).all(),
+        key=lambda row: position[row[0].id],
+    )
+    return _with_relations(db, rows)
+
+
+def category_ids_by_article(
+    db: Session, *, article_ids: Collection[int]
+) -> dict[int, frozenset[int]]:
+    """The category ids of each article; articles without one are absent.
+
+    One query per ``LOOKUP_CHUNK_SIZE`` distinct ids (none for an empty input).
+    """
+    unique = sorted(set(article_ids))
+    found: defaultdict[int, list[int]] = defaultdict(list)
+    for start in range(0, len(unique), LOOKUP_CHUNK_SIZE):
+        chunk = unique[start : start + LOOKUP_CHUNK_SIZE]
+        for article_id, category_id in db.execute(
+            select(ArticleCategory.article_id, ArticleCategory.category_id).where(
+                ArticleCategory.article_id.in_(chunk)
+            )
+        ):
+            found[article_id].append(category_id)
+    return {article_id: frozenset(ids) for article_id, ids in found.items()}

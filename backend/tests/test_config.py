@@ -20,6 +20,7 @@ CONFIG_ENV_VARS = (
     "JWT_ALGORITHM",
     "ACCESS_TOKEN_EXPIRE_MINUTES",
     "INGESTION_INTERVAL_MINUTES",
+    "RECOMMENDATION_INDEX_TTL_SECONDS",
 )
 
 
@@ -233,6 +234,32 @@ def test_invalid_ingestion_interval_is_rejected(
 ) -> None:
     with pytest.raises(ValidationError):
         load_from_env(isolated_env, INGESTION_INTERVAL_MINUTES=minutes)
+
+
+# --- Recommendation index cache ------------------------------------------------
+
+
+def test_recommendation_index_ttl_defaults_to_300_seconds(
+    isolated_env: pytest.MonkeyPatch,
+) -> None:
+    assert load_from_env(isolated_env).recommendation_index_ttl_seconds == 300
+
+
+@pytest.mark.parametrize("seconds", ["1", "60", "86400"])
+def test_recommendation_index_ttl_can_be_configured(
+    isolated_env: pytest.MonkeyPatch, seconds: str
+) -> None:
+    settings = load_from_env(isolated_env, RECOMMENDATION_INDEX_TTL_SECONDS=seconds)
+
+    assert settings.recommendation_index_ttl_seconds == int(seconds)
+
+
+@pytest.mark.parametrize("seconds", ["0", "-300", "86401", "5m", "1.5", ""])
+def test_invalid_recommendation_index_ttl_is_rejected(
+    isolated_env: pytest.MonkeyPatch, seconds: str
+) -> None:
+    with pytest.raises(ValidationError):
+        load_from_env(isolated_env, RECOMMENDATION_INDEX_TTL_SECONDS=seconds)
 
 
 # --- CORS_ORIGINS ----------------------------------------------------------

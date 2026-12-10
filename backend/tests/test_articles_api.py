@@ -27,6 +27,7 @@ from app.repositories import article_read as article_read_repository
 from app.repositories.article_read import ArticleRecord
 from app.schemas.article import ArticlePublic
 from app.services import article as article_service
+from app.services.pagination import ResultPage
 
 pytestmark = pytest.mark.usefixtures("isolated_env")
 
@@ -322,7 +323,7 @@ def test_invalid_article_ids_are_rejected(
 def test_the_feed_is_built_from_the_users_feed_conditions(
     client: TestClient, store: FakeStore, session: FakeSession
 ) -> None:
-    response = client.get(FEED, headers=auth())
+    response = client.get(FEED, params={"sort": "latest"}, headers=auth())
 
     assert response.status_code == 200
     assert [i["id"] for i in response.json()["data"]["items"]] == [2, 1]
@@ -343,7 +344,7 @@ def test_the_feed_is_built_from_the_users_feed_conditions(
 def test_the_feed_filters_by_read_state(
     client: TestClient, store: FakeStore, value: str, negated: bool
 ) -> None:
-    client.get(FEED, params={"is_read": value}, headers=auth())
+    client.get(FEED, params={"is_read": value, "sort": "latest"}, headers=auth())
 
     sql, params = where_sql(store.calls[0][1]["conditions"])
     read_clause = (
@@ -361,7 +362,13 @@ def test_feed_filters_and_pagination_are_passed_through(
 ) -> None:
     client.get(
         FEED,
-        params={"category_id": 2, "source_id": 8, "limit": 5, "offset": 10},
+        params={
+            "category_id": 2,
+            "source_id": 8,
+            "limit": 5,
+            "offset": 10,
+            "sort": "latest",
+        },
         headers=auth(),
     )
 
@@ -373,25 +380,33 @@ def test_feed_filters_and_pagination_are_passed_through(
     assert (params["category_id_1"], params["source_id_1"]) == (2, 8)
 
 
-def test_latest_is_the_default_and_explicit_sort(
-    client: TestClient, store: FakeStore
-) -> None:
+def test_latest_is_the_chronological_sort(client: TestClient, store: FakeStore) -> None:
     assert client.get(FEED, params={"sort": "latest"}, headers=auth()).is_success
     assert [name for name, _ in store.calls] == ["count", "list"]
 
 
-def test_recommended_sorting_is_not_available_yet(
-    client: TestClient, store: FakeStore
+@pytest.mark.parametrize("params", [{}, {"sort": "recommended"}])
+def test_recommended_is_the_default_sort(
+    client: TestClient,
+    store: FakeStore,
+    monkeypatch: pytest.MonkeyPatch,
+    params: dict[str, str],
 ) -> None:
-    response = client.get(FEED, params={"sort": "recommended"}, headers=auth())
+    # The ranking itself is covered in test_feed_recommended_api.py.
+    calls: list[dict[str, Any]] = []
 
-    assert_error(
-        response,
-        422,
-        "SORT_NOT_AVAILABLE",
-        "Recommended sorting is not available yet; use sort=latest.",
-    )
-    assert store.calls == []
+    def recommended(db: Any, **kwargs: Any) -> ResultPage[ArticleRecord]:
+        calls.append(kwargs)
+        return ResultPage(items=store.records, total=2)
+
+    monkeypatch.setattr(article_service, "get_recommended_feed", recommended)
+
+    response = client.get(FEED, params=params, headers=auth())
+
+    assert response.status_code == 200
+    assert [i["id"] for i in response.json()["data"]["items"]] == [2, 1]
+    assert [call["user_id"] for call in calls] == [7]
+    assert store.calls == []  # the chronological queries are not used
 
 
 @pytest.mark.parametrize(
@@ -585,7 +600,7 @@ def test_openapi_documents_the_endpoints(client: TestClient) -> None:
         "sort",
     }
     sort_schema = feed_parameters["sort"]["schema"]
-    assert sort_schema.get("default") == "latest"
+    assert sort_schema.get("default") == "recommended"
 
 
 def test_articles_and_the_feed_are_read_only_apart_from_user_interactions(

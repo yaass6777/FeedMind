@@ -126,6 +126,12 @@ class Settings(BaseSettings):
     # between 5 minutes (be polite to feed publishers) and one day.
     ingestion_interval_minutes: int = Field(default=60, ge=5, le=1_440)
 
+    # Recommended feed: seconds an API process reuses its in-memory TF-IDF index
+    # before the next feed request rebuilds it (master spec 11.4: article vectors
+    # are not rebuilt on every feed request). 300 is the agreed initial value.
+    # Bounded to between 1 second and one day.
+    recommendation_index_ttl_seconds: int = Field(default=300, ge=1, le=86_400)
+
     # NoDecode: read the raw string so we can accept a comma-separated list
     # instead of requiring JSON.
     cors_origins: Annotated[list[str], NoDecode]

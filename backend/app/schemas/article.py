@@ -75,12 +75,12 @@ class ArticleQueryParams(PaginationParams):
 
 
 class FeedSort(StrEnum):
-    LATEST = "latest"
-    RECOMMENDED = "recommended"  # Milestone 4; rejected until then
+    LATEST = "latest"  # chronological: newest first
+    RECOMMENDED = "recommended"  # personalized ranking (master spec 9.9, 11)
 
 
 class FeedQueryParams(ArticleQueryParams):
     """``/feed`` query: the article filters plus read state and sort order."""
 
     is_read: bool | None = None
-    sort: FeedSort = FeedSort.LATEST
+    sort: FeedSort = FeedSort.RECOMMENDED

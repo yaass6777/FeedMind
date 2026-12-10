@@ -232,3 +232,8 @@ def test_detector_finds_commit_and_rollback_calls(tmp_path: Path) -> None:
     )
 
     assert len(transaction_calls(sample)) == 2
+
+
+def test_recommendation_service_is_read_only() -> None:
+    """Ranking reads the user's signals and candidates; it never writes."""
+    assert transaction_calls(APP_DIR / "services" / "recommendation.py") == []

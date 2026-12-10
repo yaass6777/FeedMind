@@ -1,7 +1,7 @@
 """User feedback on articles (``feedback``).
 
-Database operations only: an atomic upsert, delete and count. Never commits or
-rolls back. Every statement is scoped to one user id, which callers take from the
+Database operations only: an atomic upsert, delete, count and a listing of the
+feedback types. Never commits or rolls back. Every statement is scoped to one user id, which callers take from the
 authenticated user. Listing articles with feedback lives in
 :func:`app.repositories.article_read.list_with_feedback`.
 """
@@ -76,3 +76,15 @@ def count_for_user(db: Session, *, user_id: int) -> int:
     return db.scalar(
         select(func.count()).select_from(Feedback).where(Feedback.user_id == user_id)
     )
+
+
+def list_types_for_user(db: Session, *, user_id: int) -> dict[int, FeedbackType]:
+    """The user's current feedback type for each article they gave feedback on."""
+    return {
+        article_id: FeedbackType(feedback_type)
+        for article_id, feedback_type in db.execute(
+            select(Feedback.article_id, Feedback.feedback_type)
+            .where(Feedback.user_id == user_id)
+            .order_by(Feedback.article_id)
+        )
+    }
