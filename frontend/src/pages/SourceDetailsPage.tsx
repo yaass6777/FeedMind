@@ -2,6 +2,7 @@ import { Link, useParams } from 'react-router'
 
 import { EmptyState, ErrorState, LoadingState, NoticeToast, secondaryButton } from '../components/PageStates'
 import { followButtonClass } from '../components/SourceCard'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useSource } from '../hooks/useSource'
 import { useSourceFollow } from '../hooks/useSourceFollow'
 import { ApiError } from '../services/apiClient'
@@ -39,6 +40,7 @@ function SourceNotFound() {
 
 export default function SourceDetailsPage() {
   const sourceId = parseSourceId(useParams().sourceId)
+  useDocumentTitle(sourceId === null ? 'Source not found' : 'Source details')
   return (
     <div className="space-y-6">
       <BackLink />
@@ -50,6 +52,8 @@ export default function SourceDetailsPage() {
 function SourceDetails({ sourceId }: { sourceId: number }) {
   const { status, source, error, reload, setFollowed } = useSource(sourceId)
   const follow = useSourceFollow()
+  // The page sets a generic title once; this replaces it with the name when it loads.
+  useDocumentTitle(source ? source.name : 'Source details')
 
   if (status === 'loading') return <LoadingState>Loading source…</LoadingState>
   if (status === 'error' || !source) {

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 
 import { ErrorState, LoadingState, primaryButton, secondaryButton } from '../components/PageStates'
 import { useCategories } from '../hooks/useCategories'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { usePreferences } from '../hooks/usePreferences'
 import type { Notice } from '../hooks/useSourceFollow'
 import { describeError } from '../utils/errorMessages'
@@ -19,6 +20,7 @@ function sameSelection(a: ReadonlySet<number>, b: ReadonlySet<number>): boolean 
 export default function PreferencesPage() {
   const categoriesState = useCategories()
   const preferences = usePreferences()
+  useDocumentTitle('Category preferences')
   // The user's unsaved edits; null when the selection shown is the saved one.
   const [draft, setDraft] = useState<ReadonlySet<number> | null>(null)
   const [message, setMessage] = useState<Notice | null>(null)

@@ -9,7 +9,9 @@ import {
   NoticeToast,
   secondaryButton,
 } from '../components/PageStates'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useLibraryActions } from '../hooks/useLibraryActions'
+import { useListFocus } from '../hooks/useListFocus'
 import { usePagedList } from '../hooks/usePagedList'
 import { fetchBookmarks } from '../services/library'
 import { formatDateTime } from '../utils/format'
@@ -18,6 +20,8 @@ import { formatDateTime } from '../utils/format'
 export default function BookmarksPage() {
   const list = usePagedList(fetchBookmarks)
   const library = useLibraryActions()
+  const listFocus = useListFocus<HTMLElement>(list.items.length)
+  useDocumentTitle('Bookmarks')
 
   return (
     <div className="space-y-6">
@@ -42,7 +46,12 @@ export default function BookmarksPage() {
           </Link>
         </EmptyState>
       ) : (
-        <section aria-label="Bookmarked articles" className="space-y-4">
+        <section
+          aria-label="Bookmarked articles"
+          className="space-y-4"
+          ref={listFocus.ref}
+          onFocus={listFocus.onFocus}
+        >
           {list.items.map((article) => (
             <ArticleCard
               key={article.id}

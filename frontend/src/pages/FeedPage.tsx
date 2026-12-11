@@ -1,12 +1,14 @@
 import { useEffect } from 'react'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 
 import { ArticleCard } from '../components/ArticleCard'
 import { CategoryFilter, FeedModeSwitch } from '../components/FeedControls'
 import { useArticleActions } from '../hooks/useArticleActions'
 import { useCategories } from '../hooks/useCategories'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useFeed } from '../hooks/useFeed'
 import { useLibraryActions } from '../hooks/useLibraryActions'
+import { useListFocus } from '../hooks/useListFocus'
 import type { FeedSort } from '../types/api'
 import { describeError } from '../utils/errorMessages'
 
@@ -30,6 +32,8 @@ export default function FeedPage() {
   const feed = useFeed(sort, categoryId)
   const actions = useArticleActions(sort, feed)
   const library = useLibraryActions()
+  const listFocus = useListFocus<HTMLElement>(feed.items.length)
+  useDocumentTitle('Your feed')
 
   // One notice at a time: a new one from either hook replaces the other's
   // (the effects react to new notices only, so the clear functions are not deps).
@@ -141,11 +145,14 @@ export default function FeedPage() {
               <p className="mt-1 text-sm text-slate-600">
                 Articles from the sources you follow appear here once they have been collected.
               </p>
+              <Link to="/sources" className={`mt-4 inline-block ${secondaryButton}`}>
+                Explore sources
+              </Link>
             </>
           )}
         </div>
       ) : (
-        <section aria-label="Articles" className="space-y-4">
+        <section aria-label="Articles" className="space-y-4" ref={listFocus.ref} onFocus={listFocus.onFocus}>
           {feed.items.map((article) => (
             <ArticleCard
               key={article.id}

@@ -9,6 +9,8 @@ import {
   primaryButton,
 } from '../components/PageStates'
 import { SourceCard } from '../components/SourceCard'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { useListFocus } from '../hooks/useListFocus'
 import { usePagedList } from '../hooks/usePagedList'
 import { useSourceFollow } from '../hooks/useSourceFollow'
 import { fetchFollowedSources } from '../services/sources'
@@ -17,6 +19,8 @@ import { fetchFollowedSources } from '../services/sources'
 export default function FollowingPage() {
   const list = usePagedList(fetchFollowedSources)
   const follow = useSourceFollow()
+  const listFocus = useListFocus<HTMLElement>(list.items.length)
+  useDocumentTitle('Following')
 
   return (
     <div className="space-y-6">
@@ -45,7 +49,12 @@ export default function FollowingPage() {
           </Link>
         </EmptyState>
       ) : (
-        <section aria-label="Followed sources" className="space-y-4">
+        <section
+          aria-label="Followed sources"
+          className="space-y-4"
+          ref={listFocus.ref}
+          onFocus={listFocus.onFocus}
+        >
           {list.items.map((source) => (
             <SourceCard
               key={source.id}

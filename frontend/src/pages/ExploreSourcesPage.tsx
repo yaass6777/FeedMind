@@ -1,5 +1,6 @@
 import { EmptyState, ErrorState, LoadMoreFooter, LoadingState, NoticeToast } from '../components/PageStates'
 import { SourceCard } from '../components/SourceCard'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { usePagedList } from '../hooks/usePagedList'
 import { useSourceFollow } from '../hooks/useSourceFollow'
 import { fetchSources } from '../services/sources'
@@ -8,6 +9,7 @@ import { fetchSources } from '../services/sources'
 export default function ExploreSourcesPage() {
   const list = usePagedList(fetchSources)
   const follow = useSourceFollow()
+  useDocumentTitle('Explore sources')
 
   return (
     <div className="space-y-6">

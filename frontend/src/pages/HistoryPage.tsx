@@ -9,6 +9,7 @@ import {
   NoticeToast,
   secondaryButton,
 } from '../components/PageStates'
+import { useDocumentTitle } from '../hooks/useDocumentTitle'
 import { useLibraryActions } from '../hooks/useLibraryActions'
 import { usePagedList } from '../hooks/usePagedList'
 import { fetchHistory } from '../services/library'
@@ -35,6 +36,7 @@ function OpenTimes({ article }: { article: HistoryArticle }) {
 export default function HistoryPage() {
   const list = usePagedList(fetchHistory)
   const library = useLibraryActions()
+  useDocumentTitle('Reading history')
 
   return (
     <div className="space-y-6">

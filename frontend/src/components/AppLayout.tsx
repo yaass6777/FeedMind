@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { NavLink, Outlet } from 'react-router'
 
 import { useAuth } from '../hooks/useAuth'
@@ -10,9 +11,21 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
 /** Shell for signed-in pages: header with navigation, the user and logout. */
 export function AppLayout() {
   const { user, logout } = useAuth()
+  const main = useRef<HTMLElement>(null)
 
   return (
     <div className="min-h-screen bg-slate-50">
+      {/* First stop for keyboard users: jumps past the header and navigation. */}
+      <a
+        href="#main"
+        onClick={(event) => {
+          event.preventDefault() // focus without changing the URL
+          main.current?.focus()
+        }}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-30 focus:rounded-md focus:bg-white focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-indigo-700 focus:shadow-lg focus:outline-2 focus:outline-indigo-600"
+      >
+        Skip to main content
+      </a>
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <span className="text-lg font-semibold text-indigo-700">FeedMind</span>
@@ -55,7 +68,7 @@ export function AppLayout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-4xl px-4 py-6 sm:py-8">
+      <main id="main" ref={main} tabIndex={-1} className="mx-auto max-w-4xl px-4 py-6 focus:outline-none sm:py-8">
         <Outlet />
       </main>
     </div>
