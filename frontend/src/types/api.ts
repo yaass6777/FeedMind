@@ -116,3 +116,49 @@ export interface ArticleFeedback {
   created_at: string
   updated_at: string
 }
+
+/** Catalog fields every source representation shares (backend `_SourceFields`). */
+export interface SourceBase {
+  id: number
+  name: string
+  feed_url: string
+  website_url: string | null
+  description: string | null
+  category: CategorySummary
+}
+
+/** An active catalog source and whether the signed-in user follows it (`SourcePublic`). */
+export interface CatalogSource extends SourceBase {
+  is_followed: boolean
+}
+
+/**
+ * A source the signed-in user follows (`FollowedSource`). It may have been
+ * deactivated since it was followed (`is_active` false).
+ */
+export interface FollowedSource extends SourceBase {
+  is_active: boolean
+  followed_at: string
+}
+
+/** A bookmarked article (`BookmarkedArticle`), with when the user bookmarked it. */
+export interface BookmarkedArticle extends Article {
+  bookmarked_at: string
+}
+
+/** The bookmark just created (`BookmarkPublic`). */
+export interface BookmarkCreated {
+  article_id: number
+  bookmarked_at: string
+}
+
+/** An article the user has opened (`HistoryArticle`), with its first and latest opens. */
+export interface HistoryArticle extends Article {
+  first_opened_at: string
+  last_opened_at: string
+}
+
+/** The user's selected categories, ordered by id (`PreferencesPublic`). */
+export interface Preferences {
+  categories: CategorySummary[]
+}

@@ -8,9 +8,13 @@ export interface ArticleCardProps {
   /** An interaction for this article is in progress: its controls are disabled. */
   pending: boolean
   onOpen: (article: Article) => void
-  onToggleRead: (article: Article) => void
-  onToggleFeedback: (article: Article, type: 'LIKE' | 'DISLIKE') => void
-  onDismiss: (article: Article) => void
+  // Each action's button is shown only when its handler is given.
+  onToggleRead?: (article: Article) => void
+  onToggleFeedback?: (article: Article, type: 'LIKE' | 'DISLIKE') => void
+  onDismiss?: (article: Article) => void
+  onToggleBookmark?: (article: Article) => void
+  /** Extra line under the metadata, e.g. when it was bookmarked or opened. */
+  footnote?: ReactNode
 }
 
 const actionClass =
@@ -46,11 +50,14 @@ export function ArticleCard({
   onToggleRead,
   onToggleFeedback,
   onDismiss,
+  onToggleBookmark,
+  footnote,
 }: ArticleCardProps) {
   const url = safeExternalUrl(article.original_url)
   const published = article.published_at ? formatDate(article.published_at) : null
   const sourceNames = article.sources.map((source) => source.name).join(', ')
   const titleId = `article-${article.id}-title`
+  const hasActions = Boolean(onToggleRead || onToggleFeedback || onDismiss || onToggleBookmark)
 
   return (
     <article
@@ -110,36 +117,52 @@ export function ArticleCard({
         <p className="mt-2 line-clamp-3 text-sm text-slate-600">{article.description}</p>
       ) : null}
       {article.author ? <p className="mt-2 text-xs text-slate-500">By {article.author}</p> : null}
+      {footnote ? <div className="mt-2 text-xs text-slate-500">{footnote}</div> : null}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2" aria-busy={pending || undefined}>
-        <ActionButton disabled={pending} onClick={() => onToggleRead(article)}>
-          {article.is_read ? 'Mark as unread' : 'Mark as read'}
-        </ActionButton>
-        <ActionButton
-          pressed={article.feedback === 'LIKE'}
-          activeClass="border-emerald-300 bg-emerald-50 text-emerald-800"
-          disabled={pending}
-          onClick={() => onToggleFeedback(article, 'LIKE')}
-        >
-          Like
-        </ActionButton>
-        <ActionButton
-          pressed={article.feedback === 'DISLIKE'}
-          activeClass="border-amber-300 bg-amber-50 text-amber-800"
-          disabled={pending}
-          onClick={() => onToggleFeedback(article, 'DISLIKE')}
-        >
-          Dislike
-        </ActionButton>
-        <ActionButton disabled={pending} onClick={() => onDismiss(article)}>
-          Dismiss
-        </ActionButton>
-        {pending ? (
-          <span role="status" className="text-xs text-slate-500">
-            Saving…
-          </span>
-        ) : null}
-      </div>
+      {hasActions ? (
+        <div className="mt-4 flex flex-wrap items-center gap-2" aria-busy={pending || undefined}>
+          {onToggleRead ? (
+            <ActionButton disabled={pending} onClick={() => onToggleRead(article)}>
+              {article.is_read ? 'Mark as unread' : 'Mark as read'}
+            </ActionButton>
+          ) : null}
+          {onToggleFeedback ? (
+            <>
+              <ActionButton
+                pressed={article.feedback === 'LIKE'}
+                activeClass="border-emerald-300 bg-emerald-50 text-emerald-800"
+                disabled={pending}
+                onClick={() => onToggleFeedback(article, 'LIKE')}
+              >
+                Like
+              </ActionButton>
+              <ActionButton
+                pressed={article.feedback === 'DISLIKE'}
+                activeClass="border-amber-300 bg-amber-50 text-amber-800"
+                disabled={pending}
+                onClick={() => onToggleFeedback(article, 'DISLIKE')}
+              >
+                Dislike
+              </ActionButton>
+            </>
+          ) : null}
+          {onToggleBookmark ? (
+            <ActionButton disabled={pending} onClick={() => onToggleBookmark(article)}>
+              {article.is_bookmarked ? 'Remove bookmark' : 'Bookmark'}
+            </ActionButton>
+          ) : null}
+          {onDismiss ? (
+            <ActionButton disabled={pending} onClick={() => onDismiss(article)}>
+              Dismiss
+            </ActionButton>
+          ) : null}
+          {pending ? (
+            <span role="status" className="text-xs text-slate-500">
+              Saving…
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </article>
   )
 }

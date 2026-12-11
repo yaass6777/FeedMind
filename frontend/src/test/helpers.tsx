@@ -8,7 +8,15 @@ import { vi } from 'vitest'
 import App from '../App'
 import { AuthProvider } from '../context/AuthContext'
 import { API_BASE_URL } from '../services/apiClient'
-import type { Article, Category, UserPublic } from '../types/api'
+import type {
+  Article,
+  BookmarkedArticle,
+  CatalogSource,
+  Category,
+  FollowedSource,
+  HistoryArticle,
+  UserPublic,
+} from '../types/api'
 
 export const USER: UserPublic = {
   id: 7,
@@ -111,6 +119,53 @@ export function appRoutes(items: Article[] = []) {
     'GET /feed': () => feedResponse(items),
     'GET /categories': () => jsonResponse(200, { data: CATEGORIES }),
   }
+}
+
+// --- Library fixtures -----------------------------------------------------------------
+
+/** A bookmarked article as `GET /users/me/bookmarks` returns it. */
+export function makeBookmarkedArticle(
+  id: number,
+  overrides: Partial<BookmarkedArticle> = {},
+): BookmarkedArticle {
+  return { ...makeArticle(id, { is_bookmarked: true }), bookmarked_at: '2026-12-11T09:00:00Z', ...overrides }
+}
+
+/** An opened article as `GET /users/me/history` returns it. */
+export function makeHistoryArticle(id: number, overrides: Partial<HistoryArticle> = {}): HistoryArticle {
+  return {
+    ...makeArticle(id),
+    first_opened_at: '2026-12-09T10:00:00Z',
+    last_opened_at: '2026-12-11T10:00:00Z',
+    ...overrides,
+  }
+}
+
+// --- Source fixtures ------------------------------------------------------------------
+
+/** A catalog source as `GET /sources` returns it; override any field. */
+export function makeSource(id: number, overrides: Partial<CatalogSource> = {}): CatalogSource {
+  return {
+    id,
+    name: `Source ${id}`,
+    feed_url: `https://source${id}.example/feed.xml`,
+    website_url: `https://source${id}.example/`,
+    description: `About source ${id}.`,
+    category: { id: 1, name: 'Technology', slug: 'technology' },
+    is_followed: false,
+    ...overrides,
+  }
+}
+
+/** A followed source as `GET /users/me/sources` returns it; override any field. */
+export function makeFollowedSource(id: number, overrides: Partial<FollowedSource> = {}): FollowedSource {
+  const { is_followed: _ignored, ...base } = makeSource(id)
+  return { ...base, is_active: true, followed_at: '2026-12-01T09:00:00Z', ...overrides }
+}
+
+/** A `{items, total, limit, offset}` page response. */
+export function pageResponse<T>(items: T[], total = items.length, offset = 0): Response {
+  return jsonResponse(200, { data: { items, total, limit: 20, offset } })
 }
 
 /** Store a session the way a login would (expiry relative to now). */

@@ -14,11 +14,27 @@ export function AppLayout() {
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-4xl items-center gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
           <span className="text-lg font-semibold text-indigo-700">FeedMind</span>
-          <nav aria-label="Main" className="flex items-center gap-1">
+          {/* Its own row below the brand and Log out; the links wrap on narrow screens. */}
+          <nav aria-label="Main" className="order-last -mx-3 flex w-full flex-wrap items-center gap-1">
             <NavLink to="/" end className={navLinkClass}>
               Feed
+            </NavLink>
+            <NavLink to="/sources" className={navLinkClass}>
+              Explore
+            </NavLink>
+            <NavLink to="/following" className={navLinkClass}>
+              Following
+            </NavLink>
+            <NavLink to="/bookmarks" className={navLinkClass}>
+              Bookmarks
+            </NavLink>
+            <NavLink to="/history" className={navLinkClass}>
+              History
+            </NavLink>
+            <NavLink to="/preferences" className={navLinkClass}>
+              Preferences
             </NavLink>
           </nav>
           <div className="ml-auto flex min-w-0 items-center gap-3">

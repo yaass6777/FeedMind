@@ -24,6 +24,10 @@ export function describeError(error: unknown): string {
       return 'Some of the details were not accepted. Please check them and try again.'
     case 'ARTICLE_NOT_FOUND':
       return 'This article is no longer available.'
+    case 'SOURCE_NOT_FOUND':
+      return 'This source is no longer available.'
+    case 'UNKNOWN_CATEGORY':
+      return 'Some of the selected categories no longer exist. Reload the page and try again.'
   }
 
   const status = error.status ?? 0

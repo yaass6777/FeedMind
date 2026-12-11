@@ -17,3 +17,16 @@ export function safeExternalUrl(url: string): string | null {
     return null
   }
 }
+
+/** A date and time such as "Dec 10, 2026, 8:30 AM" in the user's locale, or null if unparseable. */
+export function formatDateTime(isoTimestamp: string): string | null {
+  const date = new Date(isoTimestamp)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}

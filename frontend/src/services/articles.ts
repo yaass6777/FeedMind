@@ -29,7 +29,7 @@ function isObject(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function isArticle(value: unknown): value is Article {
+export function isArticle(value: unknown): value is Article {
   return (
     isObject(value) &&
     typeof value.id === 'number' &&

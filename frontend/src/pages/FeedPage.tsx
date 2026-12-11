@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { ArticleCard } from '../components/ArticleCard'
@@ -5,6 +6,7 @@ import { CategoryFilter, FeedModeSwitch } from '../components/FeedControls'
 import { useArticleActions } from '../hooks/useArticleActions'
 import { useCategories } from '../hooks/useCategories'
 import { useFeed } from '../hooks/useFeed'
+import { useLibraryActions } from '../hooks/useLibraryActions'
 import type { FeedSort } from '../types/api'
 import { describeError } from '../utils/errorMessages'
 
@@ -27,6 +29,23 @@ export default function FeedPage() {
   const categoriesState = useCategories()
   const feed = useFeed(sort, categoryId)
   const actions = useArticleActions(sort, feed)
+  const library = useLibraryActions()
+
+  // One notice at a time: a new one from either hook replaces the other's
+  // (the effects react to new notices only, so the clear functions are not deps).
+  const { clearNotice: clearActionNotice } = actions
+  const { clearNotice: clearLibraryNotice } = library
+  useEffect(() => {
+    if (library.notice) clearActionNotice()
+  }, [library.notice])
+  useEffect(() => {
+    if (actions.notice) clearLibraryNotice()
+  }, [actions.notice])
+  const notice = library.notice ?? actions.notice
+  const clearNotice = () => {
+    clearActionNotice()
+    clearLibraryNotice()
+  }
 
   function setFilters(next: { sort: FeedSort; categoryId: number | null }) {
     const search = new URLSearchParams()
@@ -62,20 +81,20 @@ export default function FeedPage() {
         />
       </div>
 
-      {actions.notice ? (
+      {notice ? (
         // Fixed, so it never shifts the cards under the pointer.
         <div
-          role={actions.notice.tone === 'error' ? 'alert' : 'status'}
+          role={notice.tone === 'error' ? 'alert' : 'status'}
           className={`fixed inset-x-4 bottom-4 z-20 flex items-start justify-between gap-3 rounded-md border px-3 py-2 text-sm shadow-lg sm:left-auto sm:w-96 ${
-            actions.notice.tone === 'error'
+            notice.tone === 'error'
               ? 'border-red-200 bg-red-50 text-red-800'
               : 'border-emerald-200 bg-emerald-50 text-emerald-800'
           }`}
         >
-          <span>{actions.notice.text}</span>
+          <span>{notice.text}</span>
           <button
             type="button"
-            onClick={actions.clearNotice}
+            onClick={clearNotice}
             className="shrink-0 font-medium underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-indigo-600"
           >
             Close
@@ -131,11 +150,16 @@ export default function FeedPage() {
             <ArticleCard
               key={article.id}
               article={article}
-              pending={actions.pending.has(article.id)}
+              pending={actions.pending.has(article.id) || library.pending.has(article.id)}
               onOpen={actions.recordOpen}
               onToggleRead={actions.toggleRead}
               onToggleFeedback={actions.toggleFeedback}
               onDismiss={actions.dismiss}
+              onToggleBookmark={(target) =>
+                library.toggleBookmark(target, (bookmarked) =>
+                  feed.updateArticle(target.id, { is_bookmarked: bookmarked }),
+                )
+              }
             />
           ))}
 
