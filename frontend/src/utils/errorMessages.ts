@@ -22,6 +22,8 @@ export function describeError(error: unknown): string {
       return 'An account with this email already exists.'
     case 'VALIDATION_ERROR':
       return 'Some of the details were not accepted. Please check them and try again.'
+    case 'ARTICLE_NOT_FOUND':
+      return 'This article is no longer available.'
   }
 
   const status = error.status ?? 0

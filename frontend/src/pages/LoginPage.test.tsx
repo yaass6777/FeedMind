@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   USER,
+  appRoutes,
   deferred,
   errorResponse,
   loginSuccess,
@@ -46,20 +47,20 @@ describe('LoginPage', () => {
   })
 
   it('logs in and opens the app', async () => {
-    const { requests } = mockApi({ 'POST /auth/login': () => loginSuccess() })
+    const { requests } = mockApi({ 'POST /auth/login': () => loginSuccess(), ...appRoutes() })
     renderApp('/login')
 
     fillIn(`  ${USER.email} `, ' pass word ')
     submit()
 
-    expect(await screen.findByRole('heading', { name: `Welcome, ${USER.name}` })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your feed' })).toBeInTheDocument()
     // Email trimmed; password sent exactly as typed.
     expect(requests[0].body).toEqual({ email: USER.email, password: ' pass word ' })
   })
 
   it('disables the button while logging in', async () => {
     const pending = deferred<Response>()
-    mockApi({ 'POST /auth/login': () => pending.promise })
+    mockApi({ 'POST /auth/login': () => pending.promise, ...appRoutes() })
     renderApp('/login')
 
     fillIn(USER.email, 'secret')
@@ -70,7 +71,7 @@ describe('LoginPage', () => {
     fireEvent.click(button)
 
     pending.resolve(loginSuccess())
-    expect(await screen.findByRole('heading', { name: `Welcome, ${USER.name}` })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your feed' })).toBeInTheDocument()
   })
 
   it('shows invalid credentials without leaving the page', async () => {

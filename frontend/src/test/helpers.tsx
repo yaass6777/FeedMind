@@ -8,7 +8,7 @@ import { vi } from 'vitest'
 import App from '../App'
 import { AuthProvider } from '../context/AuthContext'
 import { API_BASE_URL } from '../services/apiClient'
-import type { UserPublic } from '../types/api'
+import type { Article, Category, UserPublic } from '../types/api'
 
 export const USER: UserPublic = {
   id: 7,
@@ -38,7 +38,9 @@ export function loginSuccess(user: UserPublic = USER, expiresIn = 1800): Respons
 
 export interface RecordedRequest {
   method: string
+  /** Path relative to the API base, without the query string. */
   path: string
+  query: URLSearchParams
   headers: Record<string, string>
   body: unknown
 }
@@ -47,7 +49,7 @@ type RouteHandler = (request: RecordedRequest) => Response | Promise<Response>
 
 /**
  * Replace fetch with a mock answering "METHOD /path" routes (paths relative to
- * the API base). An unexpected request fails the test.
+ * the API base, query string excluded). An unexpected request fails the test.
  */
 export function mockApi(routes: Record<string, RouteHandler>) {
   const requests: RecordedRequest[] = []
@@ -55,10 +57,11 @@ export function mockApi(routes: Record<string, RouteHandler>) {
     const url = String(input)
     if (!url.startsWith(API_BASE_URL)) throw new Error(`Unexpected URL ${url}`)
     const method = init?.method ?? 'GET'
-    const path = url.slice(API_BASE_URL.length)
+    const [path, query = ''] = url.slice(API_BASE_URL.length).split('?')
     const request: RecordedRequest = {
       method,
       path,
+      query: new URLSearchParams(query),
       headers: { ...(init?.headers as Record<string, string> | undefined) },
       body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
     }
@@ -69,6 +72,45 @@ export function mockApi(routes: Record<string, RouteHandler>) {
   })
   vi.stubGlobal('fetch', fetchMock)
   return { fetchMock, requests }
+}
+
+// --- Feed fixtures --------------------------------------------------------------------
+
+export const CATEGORIES: Category[] = [
+  { id: 1, name: 'Technology', slug: 'technology', description: null },
+  { id: 5, name: 'Science', slug: 'science', description: 'Research and discoveries.' },
+]
+
+/** An article as `GET /feed` returns it; override any field. */
+export function makeArticle(id: number, overrides: Partial<Article> = {}): Article {
+  return {
+    id,
+    title: `Article ${id}`,
+    description: `Summary of article ${id}.`,
+    original_url: `https://publisher.example/articles/${id}`,
+    canonical_url: `https://publisher.example/articles/${id}`,
+    author: null,
+    image_url: null,
+    published_at: '2026-12-10T08:30:00Z',
+    sources: [{ id: 3, name: 'Example Times' }],
+    categories: [{ id: 1, name: 'Technology', slug: 'technology' }],
+    is_bookmarked: false,
+    is_read: false,
+    feedback: null,
+    ...overrides,
+  }
+}
+
+export function feedResponse(items: Article[], total = items.length, offset = 0): Response {
+  return jsonResponse(200, { data: { items, total, limit: 20, offset } })
+}
+
+/** Routes for the signed-in app's first screen: an empty feed and the categories. */
+export function appRoutes(items: Article[] = []) {
+  return {
+    'GET /feed': () => feedResponse(items),
+    'GET /categories': () => jsonResponse(200, { data: CATEGORIES }),
+  }
 }
 
 /** Store a session the way a login would (expiry relative to now). */

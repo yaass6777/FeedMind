@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import {
   USER,
+  appRoutes,
   deferred,
   errorResponse,
   jsonResponse,
@@ -81,6 +82,7 @@ describe('RegisterPage', () => {
 
   it('accepts the boundary lengths', async () => {
     const { requests } = mockApi({
+      ...appRoutes(),
       'POST /auth/register': () => jsonResponse(201, { data: USER }),
       'POST /auth/login': () => loginSuccess(),
     })
@@ -89,13 +91,14 @@ describe('RegisterPage', () => {
     fillIn({ ...VALID, name: 'n'.repeat(100), password: '12345678', confirmPassword: '12345678' })
     submit()
 
-    expect(await screen.findByRole('heading', { name: /Welcome/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your feed' })).toBeInTheDocument()
     expect(requests[0].body).toMatchObject({ name: 'n'.repeat(100), password: '12345678' })
   })
 
   it('creates the account, logs in and opens the app', async () => {
     const login = deferred<Response>()
     const { requests } = mockApi({
+      ...appRoutes(),
       'POST /auth/register': () => jsonResponse(201, { data: USER }),
       'POST /auth/login': () => login.promise,
     })
@@ -108,7 +111,7 @@ describe('RegisterPage', () => {
     expect(screen.getByRole('button', { name: 'Signing in…' })).toBeDisabled()
 
     login.resolve(loginSuccess())
-    expect(await screen.findByRole('heading', { name: `Welcome, ${USER.name}` })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your feed' })).toBeInTheDocument()
     // Name and email trimmed; the password is never altered.
     expect(requests[0].body).toEqual({ name: USER.name, email: USER.email, password: ' spaced  pw ' })
     expect(requests[1].body).toEqual({ email: USER.email, password: ' spaced  pw ' })

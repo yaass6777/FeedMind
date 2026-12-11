@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { redirectTarget } from './components/RouteGuards'
 import {
   USER,
+  appRoutes,
   deferred,
   errorResponse,
   jsonResponse,
@@ -15,7 +16,7 @@ import {
 
 function signedIn() {
   storeSession()
-  return mockApi({ 'GET /users/me': () => jsonResponse(200, { data: USER }) })
+  return mockApi({ 'GET /users/me': () => jsonResponse(200, { data: USER }), ...appRoutes() })
 }
 
 describe('routing', () => {
@@ -24,7 +25,7 @@ describe('routing', () => {
     renderApp('/')
 
     expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument()
-    expect(screen.queryByText(/Welcome/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Your feed' })).not.toBeInTheDocument()
   })
 
   it('sends unknown paths into the app (and so to login when signed out)', async () => {
@@ -38,7 +39,7 @@ describe('routing', () => {
     signedIn()
     renderApp('/')
 
-    expect(await screen.findByRole('heading', { name: `Welcome, ${USER.name}` })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your feed' })).toBeInTheDocument()
     expect(screen.getByText(USER.email)).toBeInTheDocument()
   })
 
@@ -46,27 +47,28 @@ describe('routing', () => {
     signedIn()
     renderApp(path)
 
-    expect(await screen.findByRole('heading', { name: `Welcome, ${USER.name}` })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your feed' })).toBeInTheDocument()
   })
 
   it('renders nothing protected until the session has been checked', async () => {
     storeSession()
     const pending = deferred<Response>()
-    mockApi({ 'GET /users/me': () => pending.promise })
+    mockApi({ 'GET /users/me': () => pending.promise, ...appRoutes() })
     renderApp('/')
 
     expect(screen.getByRole('status')).toHaveTextContent('Checking your session')
-    expect(screen.queryByText(/Welcome/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Your feed' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Log in' })).not.toBeInTheDocument()
 
     pending.resolve(jsonResponse(200, { data: USER }))
-    expect(await screen.findByRole('heading', { name: `Welcome, ${USER.name}` })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your feed' })).toBeInTheDocument()
   })
 
   it('offers a retry when the session cannot be checked', async () => {
     storeSession()
     let online = false
     mockApi({
+      ...appRoutes(),
       'GET /users/me': () => {
         if (!online) throw new TypeError('Failed to fetch')
         return jsonResponse(200, { data: USER })
@@ -78,7 +80,7 @@ describe('routing', () => {
     online = true
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
 
-    expect(await screen.findByRole('heading', { name: `Welcome, ${USER.name}` })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Your feed' })).toBeInTheDocument()
   })
 
   it('returns to login with a notice when the stored session is rejected', async () => {

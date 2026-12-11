@@ -2,16 +2,7 @@
 // answer surfaces as an ApiError instead of a broken session.
 
 import type { LoginRequest, LoginResponse, RegisterRequest, UserPublic } from '../types/api'
-import { ApiError, apiRequest } from './apiClient'
-
-function invalidResponse(): ApiError {
-  return new ApiError(
-    'invalid_response',
-    null,
-    'INVALID_RESPONSE',
-    'The server returned an unexpected response.',
-  )
-}
+import { apiRequest, invalidResponseError as invalidResponse } from './apiClient'
 
 function isUserPublic(value: unknown): value is UserPublic {
   if (typeof value !== 'object' || value === null) return false

@@ -53,6 +53,16 @@ export class ApiError extends Error {
   }
 }
 
+/** The error for a response whose content is not what the endpoint promises. */
+export function invalidResponseError(): ApiError {
+  return new ApiError(
+    'invalid_response',
+    null,
+    'INVALID_RESPONSE',
+    'The server returned an unexpected response.',
+  )
+}
+
 /** True for a 401 answer or a missing/expired session on an authenticated request. */
 export function isUnauthorizedError(error: unknown): error is ApiError {
   return error instanceof ApiError && error.status === 401
